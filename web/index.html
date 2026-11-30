@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Java 27 Live Invoice Calculator</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui,Arial,sans-serif;max-width:480px;margin:0 auto;padding:16px;color:#19212c;background:#fff}h2{font-size:19px;margin:0 0 6px}p{font-size:12px;color:#596575;margin:0 0 16px}.row{display:grid;grid-template-columns:minmax(0,1fr) 12px 145px;align-items:center;gap:8px;margin:9px 0}.row label{font-size:14px}.row .colon{text-align:center}input{width:100%;min-width:0;border:1px solid #aeb8c5;border-radius:5px;padding:9px;text-align:right;font:inherit}button{border:0;border-radius:6px;background:#155fbe;color:white;font-weight:650;padding:11px 16px;margin:12px 0;cursor:pointer}button:disabled{opacity:.6}.results{border-top:1px solid #c5cbd1;padding-top:12px}.result{display:flex;justify-content:space-between;padding:4px 0}.grand{font-size:17px;font-weight:bold;border-top:1px solid #c5cbd1;margin-top:7px;padding-top:10px}#status{min-height:1.5em;font-size:12px;color:#344f68}#source{font:12px ui-monospace,monospace;background:#f2f5f8;padding:8px;border-radius:5px;white-space:pre-wrap}@media(max-width:360px){.row{grid-template-columns:minmax(0,1fr) 10px 120px;gap:4px}}
+</style></head>
+<body>
+<h2>Live Invoice Calculator</h2>
+<p>Executed by a real Java server, not by browser-side JavaScript.</p>
+<div class="row"><label for="desc">Product Description</label><span class="colon">:</span><input id="desc" value="Custom T-Shirt" maxlength="80" aria-describedby="status"></div>
+<div class="row"><label for="qty">Quantity</label><span class="colon">:</span><input type="number" id="qty" value="5.0" min="0" max="10000" step="0.01"></div>
+<div class="row"><label for="price">Unit Price</label><span class="colon">:</span><input type="number" id="price" value="250.0" min="0" max="1000000" step="0.01"></div>
+<div class="row"><label for="discount">Discount</label><span class="colon">:</span><input type="number" id="discount" value="100.0" min="0" step="0.01"></div>
+<button id="calculate" type="button">Calculate on Java Server</button>
+<div class="results" aria-live="polite">
+<div class="result"><span>Quantity</span><strong id="rqty">—</strong></div>
+<div class="result"><span>Unit Price</span><strong id="rprice">—</strong></div>
+<div class="result"><span>Subtotal</span><strong id="rsubtotal">—</strong></div>
+<div class="result"><span>Discount</span><strong id="rdiscount">—</strong></div>
+<div class="result grand"><span>Final Amount</span><strong id="rtotal">—</strong></div>
+</div>
+<div id="status" role="status"></div>
+<details><summary>Java calculation used on the server</summary><pre id="source">BigDecimal subtotal = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP);
+BigDecimal total = subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);</pre></details>
+<script>
+(()=>{'use strict';const $=id=>document.getElementById(id);const button=$('calculate');const money=x=>Number(x).toFixed(2);function validate(){const desc=$('desc').value.trim();const fields=['qty','price','discount'].map($);if(!desc)return 'Product description is required.';if(fields.some(field=>field.value.trim()===''))return 'Quantity, unit price, and discount are required.';const quantity=Number($('qty').value);const price=Number($('price').value);const discount=Number($('discount').value);if(![quantity,price,discount].every(Number.isFinite))return 'Enter valid numeric values.';if(quantity<0||price<0||discount<0)return 'Quantity, unit price, and discount must not be negative.';if(discount>quantity*price)return 'Discount cannot exceed the subtotal.';return '';}async function calculate(){const validation=validate();if(validation){$('status').textContent=validation;return;}button.disabled=true;$('status').textContent='Contacting Java API…';try{const params=new URLSearchParams({quantity:$('qty').value,price:$('price').value,discount:$('discount').value});const response=await fetch('/api/invoice?'+params,{headers:{Accept:'application/json'}});const data=await response.json();if(!response.ok)throw new Error(data.error||'API request failed');for(const [id,key] of [['rqty','quantity'],['rprice','unitPrice'],['rsubtotal','subtotal'],['rdiscount','discount'],['rtotal','total']])$(id).textContent=key==='quantity'?Number(data[key]).toFixed(2):money(data[key]);$('status').textContent='Calculated by Java '+data.javaFeature+' • Server response confirmed';}catch(e){$('status').textContent='Calculation failed: '+e.message;}finally{button.disabled=false;}}button.addEventListener('click',calculate);calculate();})();
+</script>
+</body></html>

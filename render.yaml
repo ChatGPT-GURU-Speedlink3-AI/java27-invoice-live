@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: sl3-java27-invoice-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeployTrigger: off

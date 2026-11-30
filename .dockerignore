@@ -1,0 +1,11 @@
+.git
+.github
+*.class
+out
+*.zip
+*.log
+*.tmp
+.env
+.env.*
+CGS3-*.md
+JDK-27-Download-Official-Link.md
