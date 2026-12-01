@@ -25,6 +25,7 @@ A **real Java 27** web service for a WordPress Java tutorial. Visitors choose qu
 - [Troubleshooting](docs/TROUBLESHOOTING-BN.md)
 - [Security and Limitations](docs/SECURITY-AND-LIMITATIONS.md)
 - [References and Evidence](docs/REFERENCES-AND-EVIDENCE.md)
+- [Input Hardening Evidence](docs/CGS3-JAVA27-INPUT-HARDENING-002.md)
 
 Publication drafts are kept separately under `publication/` and are not automatically pushed or published.
 
@@ -72,6 +73,8 @@ Required query parameters:
 - `discount`: nonnegative decimal, maximum 1000000000, maximum 2 fraction digits
 
 Optional `unit` is strictly allowlisted to `pcs`, `kg`, `g`, `lb`, or `L`. `pcs` accepts nonnegative whole-number quantities only; measurement units accept nonnegative decimals with at most 2 fraction digits. The JSON response includes the selected `unit`, and quantities are formatted without unnecessary trailing zeroes.
+
+The frontend and backend both reject empty, malformed, non-finite, out-of-range and explicit `+`/`-` signed numeric values. Frontend validation clears stale results immediately when inputs change or become invalid; backend validation remains authoritative and returns HTTP 400 for rejected requests. Requests are abortable and sequenced so a slow older response cannot overwrite newer input results.
 
 Example:
 

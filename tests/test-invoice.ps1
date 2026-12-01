@@ -41,6 +41,10 @@ $results += Test-Status "Negative discount" 400 "$BaseUrl/api/invoice?quantity=5
 $results += Test-Status "Discount exceeds subtotal" 400 "$BaseUrl/api/invoice?quantity=5&price=250&discount=1300"
 $results += Test-Status "Missing input" 400 "$BaseUrl/api/invoice?quantity=5&price=250"
 $results += Test-Status "Invalid numeric input" 400 "$BaseUrl/api/invoice?quantity=abc&price=250&discount=100"
+$results += Test-Status "Explicit positive quantity" 400 "$BaseUrl/api/invoice?quantity=%2B5&price=250&discount=100"
+$results += Test-Status "Explicit positive price" 400 "$BaseUrl/api/invoice?quantity=5&price=%2B250&discount=100"
+$results += Test-Status "Explicit positive discount" 400 "$BaseUrl/api/invoice?quantity=5&price=250&discount=%2B100"
+$results += Test-Status "Three decimal measurement quantity" 400 "$BaseUrl/api/invoice?quantity=2.500&price=250&discount=100&unit=kg"
 $results += Test-Json "Default unit compatibility" 200 "$BaseUrl/api/invoice?quantity=5&price=250&discount=100" { param($body) $body.unit -eq "pcs" -and $body.quantity -eq 5 }
 $results += Test-Json "Integer pieces" 200 "$BaseUrl/api/invoice?quantity=5&price=250&discount=100&unit=pcs" { param($body) $body.unit -eq "pcs" -and $body.quantity -eq 5 }
 $results += Test-Status "Fractional pieces rejected" 400 "$BaseUrl/api/invoice?quantity=5.5&price=250&discount=100&unit=pcs"

@@ -26,6 +26,40 @@
 <details><summary>Java calculation used on the server</summary><pre id="source">BigDecimal subtotal = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP);
 BigDecimal total = subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);</pre></details>
 <script>
-(()=>{'use strict';const $=id=>document.getElementById(id);const button=$('calculate');const unit=$('unit');const money=x=>Number(x).toFixed(2);const quantityText=x=>Number(x).toString();function syncUnit(){const pieces=unit.value==='pcs';$('qty').step=pieces?'1':'0.01';$('qty').value=pieces?'5':'5.00';$('qty').setAttribute('aria-label','Quantity in '+unit.value);}function validate(){const desc=$('desc').value.trim();const fields=['qty','price','discount'].map($);if(!desc)return 'Product description is required.';if(fields.some(field=>field.value.trim()===''))return 'Quantity, unit price, and discount are required.';const quantity=Number($('qty').value);const price=Number($('price').value);const discount=Number($('discount').value);if(![quantity,price,discount].every(Number.isFinite))return 'Enter valid numeric values.';if(unit.value==='pcs'&&!Number.isInteger(quantity))return 'Pieces quantity must be a whole number.';if(quantity<0||price<0||discount<0)return 'Quantity, unit price, and discount must not be negative.';if(discount>quantity*price)return 'Discount cannot exceed the subtotal.';return '';}async function calculate(){const validation=validate();if(validation){$('status').textContent=validation;return;}button.disabled=true;$('status').textContent='Contacting Java API…';try{const params=new URLSearchParams({quantity:$('qty').value,price:$('price').value,discount:$('discount').value,unit:unit.value});const response=await fetch('/api/invoice?'+params,{headers:{Accept:'application/json'}});const data=await response.json();if(!response.ok)throw new Error(data.error||'API request failed');$('rqty').textContent=quantityText(data.quantity);$('runit').textContent=data.unit;$('rprice').textContent=money(data.unitPrice);$('rsubtotal').textContent=money(data.subtotal);$('rdiscount').textContent=money(data.discount);$('rtotal').textContent=money(data.total);$('status').textContent='Calculated by Java '+data.javaFeature+' • Server response confirmed';}catch(e){$('status').textContent='Calculation failed: '+e.message;}finally{button.disabled=false;}}unit.addEventListener('change',()=>{syncUnit();calculate();});button.addEventListener('click',calculate);syncUnit();calculate();})();
+(()=>{'use strict';
+const $=id=>document.getElementById(id);const button=$('calculate');const unit=$('unit');
+const quantityInput=$('qty');const priceInput=$('price');const discountInput=$('discount');
+const money=x=>Number(x).toFixed(2);const quantityText=x=>Number(x).toString();let requestId=0;let controller=null;
+function clearResults(){for(const id of ['rqty','runit','rprice','rsubtotal','rdiscount','rtotal'])$(id).textContent='—';}
+function cancelPending(){requestId++;if(controller){controller.abort();controller=null;}}
+function syncUnit(){const pieces=unit.value==='pcs';quantityInput.step=pieces?'1':'0.01';quantityInput.value=pieces?'5':'5.00';quantityInput.setAttribute('aria-label','Quantity in '+unit.value);}
+function validateDecimal(name,raw,max,whole){
+  if(raw.trim()==='')return name+' is required.';
+  if(/^[+-]/.test(raw))return name+' must not start with + or -.';
+  const pattern=whole?'^(?:0|[1-9][0-9]{0,9})$':'^(?:0|[1-9][0-9]{0,9})(?:\\.[0-9]{1,2})?$';
+  if(!new RegExp(pattern).test(raw))return 'Enter a valid '+name.toLowerCase()+' with at most 2 decimal places.';
+  const value=Number(raw);if(!Number.isFinite(value)||value>max)return name+' exceeds the allowed maximum.';return '';
+}
+function validate(){
+  if(!$('desc').value.trim())return 'Product description is required.';
+  const quantityError=validateDecimal('Quantity',quantityInput.value,10000,unit.value==='pcs');if(quantityError)return quantityError;
+  const priceError=validateDecimal('Unit Price',priceInput.value,1000000,false);if(priceError)return priceError;
+  const discountError=validateDecimal('Discount',discountInput.value,1000000000,false);if(discountError)return discountError;
+  const quantity=Number(quantityInput.value);const price=Number(priceInput.value);const discount=Number(discountInput.value);
+  if(discount>quantity*price)return 'Discount cannot exceed the subtotal.';return '';
+}
+function markInputChanged(){cancelPending();clearResults();const validation=validate();button.disabled=Boolean(validation);$('status').textContent=validation||'Inputs changed. Click Calculate on Java Server.';}
+async function calculate(){
+  const validation=validate();if(validation){cancelPending();clearResults();button.disabled=true;$('status').textContent=validation;return;}
+  cancelPending();const currentRequest=++requestId;controller=new AbortController();clearResults();button.disabled=true;$('status').textContent='Contacting Java API…';
+  try{const params=new URLSearchParams({quantity:quantityInput.value,price:priceInput.value,discount:discountInput.value,unit:unit.value});
+    const response=await fetch('/api/invoice?'+params,{headers:{Accept:'application/json'},signal:controller.signal});const data=await response.json();
+    if(currentRequest!==requestId)return;if(!response.ok)throw new Error(data.error||'API request failed');
+    $('rqty').textContent=quantityText(data.quantity);$('runit').textContent=data.unit;$('rprice').textContent=money(data.unitPrice);$('rsubtotal').textContent=money(data.subtotal);$('rdiscount').textContent=money(data.discount);$('rtotal').textContent=money(data.total);$('status').textContent='Calculated by Java '+data.javaFeature+' • Server response confirmed';
+  }catch(e){if(currentRequest!==requestId)return;if(e.name!=='AbortError'){clearResults();$('status').textContent='Calculation failed: '+e.message;}}
+  finally{if(currentRequest===requestId){controller=null;button.disabled=Boolean(validate());}}
+}
+for(const field of [$('desc'),unit,quantityInput,priceInput,discountInput])field.addEventListener('input',markInputChanged);unit.addEventListener('change',()=>{syncUnit();markInputChanged();});button.addEventListener('click',calculate);syncUnit();calculate();
+})();
 </script>
 </body></html>
