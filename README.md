@@ -4,7 +4,7 @@ A **real Java 27** web service for a WordPress Java tutorial. Visitors choose qu
 
 ## Output
 
-`GET /api/invoice?quantity=5&price=250&discount=100`
+`GET /api/invoice?quantity=5&price=250&discount=100` (omitted `unit` defaults to `pcs`)
 
 ```json
 {"quantity":5,"unitPrice":250,"subtotal":1250.00,"discount":100,"total":1150.00,"engine":"Java","javaFeature":27}
@@ -12,7 +12,23 @@ A **real Java 27** web service for a WordPress Java tutorial. Visitors choose qu
 
 `GET /health` reports the actual runtime `javaFeature` and `javaVersion`. The server refuses to start under Java <27, except when ALLOW_OLD_JAVA_FOR_TESTS=1 is explicitly set for local syntax checks. **Never set that variable in production.**
 
-## Deploy using Render (optionally Free instance)
+## Learning Lab documentation
+
+বাংলা learning path শুরু করতে দেখুন:
+
+- [Getting Started](docs/GETTING-STARTED-BN.md)
+- [Java Fundamentals](docs/JAVA-FUNDAMENTALS-BN.md)
+- [JDK 27 Installation](docs/JDK27-INSTALLATION-BN.md)
+- [Hello World Practical](docs/HELLO-WORLD-PRACTICAL-BN.md)
+- [Invoice API Walkthrough](docs/INVOICE-API-WALKTHROUGH-BN.md)
+- [Testing and CI](docs/TESTING-AND-CI-BN.md)
+- [Troubleshooting](docs/TROUBLESHOOTING-BN.md)
+- [Security and Limitations](docs/SECURITY-AND-LIMITATIONS.md)
+- [References and Evidence](docs/REFERENCES-AND-EVIDENCE.md)
+
+Publication drafts are kept separately under `publication/` and are not automatically pushed or published.
+
+## Deploy using Render (optional, not verified here)
 
 1. Create a new **public** GitHub repository and upload all files in this folder, including `.github/workflows/java27.yml`.
 2. Sign in to https://dashboard.render.com/ and choose **New > Blueprint**. Select your GitHub repository; review the `render.yaml` settings; choose the Free plan where offered.
@@ -55,6 +71,8 @@ Required query parameters:
 - `price`: nonnegative decimal, maximum 1000000, maximum 2 fraction digits
 - `discount`: nonnegative decimal, maximum 1000000000, maximum 2 fraction digits
 
+Optional `unit` is strictly allowlisted to `pcs`, `kg`, `g`, `lb`, or `L`. `pcs` accepts nonnegative whole-number quantities only; measurement units accept nonnegative decimals with at most 2 fraction digits. The JSON response includes the selected `unit`, and quantities are formatted without unnecessary trailing zeroes.
+
 Example:
 
 ```sh
@@ -84,7 +102,7 @@ Do not use wildcard origins for authenticated or sensitive deployments.
 With Java 27 installed:
 
 ```powershell
-Set-Location C:\WP\java27-invoice-live
+Set-Location .\java27-invoice-live
 javac -encoding UTF-8 -d out src/InvoiceServer.java
 $env:PORT="8080"
 java -cp out InvoiceServer

@@ -21,6 +21,7 @@ public final class InvoiceServer {
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("10000");
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000");
     private static final BigDecimal MAX_DISCOUNT = new BigDecimal("1000000000");
+    private static final Set<String> ALLOWED_UNITS = Set.of("pcs", "kg", "g", "lb", "L");
     private static final Set<String> ALLOWED_CORS_ORIGINS = configuredCorsOrigins();
 
     public static void main(String[] args) throws Exception {
@@ -73,17 +74,19 @@ public final class InvoiceServer {
                 if (parts.length != 2) throw new IllegalArgumentException("Invalid query parameter");
                 String key = URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
                 String value = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
-                if (!key.equals("quantity") && !key.equals("price") && !key.equals("discount")) throw new IllegalArgumentException("Unexpected parameter");
+                if (!key.equals("quantity") && !key.equals("price") && !key.equals("discount") && !key.equals("unit")) throw new IllegalArgumentException("Unexpected parameter");
                 if (params.putIfAbsent(key, value) != null) throw new IllegalArgumentException("Duplicate parameter");
             }
-            BigDecimal quantity = value(params, "quantity", MAX_QUANTITY);
+            String unit = params.getOrDefault("unit", "pcs");
+            if (!ALLOWED_UNITS.contains(unit)) throw new IllegalArgumentException("Invalid unit: use pcs, kg, g, lb, or L");
+            BigDecimal quantity = quantity(params, unit);
             BigDecimal price = value(params, "price", MAX_PRICE);
             BigDecimal discount = value(params, "discount", MAX_DISCOUNT);
             BigDecimal subtotal = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP);
             if (discount.compareTo(subtotal) > 0) throw new IllegalArgumentException("Discount exceeds subtotal");
             BigDecimal total = subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);
-            String json = "{\"quantity\":" + quantity.toPlainString() + ",\"unitPrice\":" + price.toPlainString()
-                + ",\"subtotal\":" + subtotal.toPlainString() + ",\"discount\":" + discount.toPlainString()
+            String json = "{\"quantity\":" + formatDecimal(quantity) + ",\"unit\":\"" + escape(unit) + "\",\"unitPrice\":" + formatDecimal(price)
+                + ",\"subtotal\":" + subtotal.toPlainString() + ",\"discount\":" + formatDecimal(discount)
                 + ",\"total\":" + total.toPlainString() + ",\"engine\":\"Java\",\"javaFeature\":" + Runtime.version().feature() + "}";
             send(exchange, 200, "application/json", json);
         } catch (IllegalArgumentException ex) {
@@ -133,6 +136,25 @@ public final class InvoiceServer {
         BigDecimal result = new BigDecimal(raw);
         if (result.compareTo(max) > 0) throw new IllegalArgumentException(key + " exceeds allowed maximum");
         return result;
+    }
+
+    private static BigDecimal quantity(Map<String, String> params, String unit) {
+        String raw = params.get("quantity");
+        String pattern = unit.equals("pcs")
+            ? "(?:0|[1-9][0-9]{0,9})"
+            : "(?:0|[1-9][0-9]{0,9})(?:\\.[0-9]{1,2})?";
+        if (raw == null || !raw.matches(pattern)) {
+            throw new IllegalArgumentException(unit.equals("pcs")
+                ? "Invalid quantity for pcs: use a nonnegative whole number"
+                : "Invalid quantity: use a nonnegative decimal with at most 2 fraction digits");
+        }
+        BigDecimal result = new BigDecimal(raw);
+        if (result.compareTo(MAX_QUANTITY) > 0) throw new IllegalArgumentException("quantity exceeds allowed maximum");
+        return result;
+    }
+
+    private static String formatDecimal(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
     }
 
     private static void sendError(HttpExchange exchange, int status, String error) throws IOException {

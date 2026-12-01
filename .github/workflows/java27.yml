@@ -30,6 +30,10 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:18080/api/invoice?quantity=5&price=250&discount=1300')" = 400
           test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:18080/api/invoice?quantity=5&price=250')" = 400
           test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:18080/api/invoice?quantity=abc&price=250&discount=100')" = 400
+          test "$(curl -fsS 'http://localhost:18080/api/invoice?quantity=5&price=250&discount=100&unit=pcs' | grep -o '"unit":"[^"]*"' | cut -d: -f2)" = '"pcs"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:18080/api/invoice?quantity=5.5&price=250&discount=100&unit=pcs')" = 400
+          test "$(curl -fsS 'http://localhost:18080/api/invoice?quantity=2.50&price=250&discount=100&unit=kg' | grep -o '"quantity":[0-9.]*' | cut -d: -f2)" = "2.5"
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:18080/api/invoice?quantity=5&price=250&discount=100&unit=box')" = 400
           test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:18080/')" = 200
           kill "$(cat /tmp/invoice.pid)"
   docker-validation:
@@ -59,6 +63,9 @@ jobs:
           test "$(docker inspect --format '{{.Config.User}}' "$container")" = "10001:10001"
           test "$(curl -fsS 'http://127.0.0.1:10000/api/invoice?quantity=5&price=250&discount=100' | grep -o '"total":[0-9.]*' | cut -d: -f2)" = "1150.00"
           test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:10000/api/invoice?quantity=-1&price=250&discount=100')" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:10000/api/invoice?quantity=5.5&price=250&discount=100&unit=pcs')" = 400
+          test "$(curl -fsS 'http://127.0.0.1:10000/api/invoice?quantity=2.50&price=250&discount=100&unit=kg' | grep -o '"unit":"[^"]*"' | cut -d: -f2)" = '"kg"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:10000/api/invoice?quantity=5&price=250&discount=100&unit=box')" = 400
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:10000/)" = 200
       - name: Report Docker validation status
         if: always()
